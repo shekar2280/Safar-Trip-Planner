@@ -42,26 +42,20 @@ class UserUpdate(BaseModel):
     is_name_custom: Optional[bool] = None
 
 
-
-
 class UserTripOut(BaseModel):
     id: str
     trip_plan: Any
     image_urls: List[str] = []
-
     total_days: int
     traveler: Optional[Any] = None
     traveler_mode: Optional[str] = None
     is_active: bool
     is_finished: bool
-    
     total_budget: float = 0.0
     visited_indices: List[int] = []
     skipped_indices: List[int] = []
     archived_spendings: Optional[List[Any]] = None
-    
     concert_data: Optional[Any] = None
-
     activated_at: Optional[datetime.datetime] = None
     completed_at: Optional[datetime.datetime] = None
     created_at: datetime.datetime
@@ -73,7 +67,7 @@ class UserTripOut(BaseModel):
 
 class SaveTripRequest(BaseModel):
     trip_plan: Any
-    image_urls: List[str] = []       # list (was single image_url)
+    image_urls: List[str] = []
     total_days: int = 1
     traveler: Optional[Any] = None
     traveler_mode: str = "SOLO"
@@ -94,6 +88,7 @@ class UpdateTripSkippedRequest(BaseModel):
 
 class ArchiveSpendingsRequest(BaseModel):
     spendings: List[Any]
+
 
 class ItineraryRequest(BaseModel):
     itineraryPrompt: str
@@ -129,12 +124,56 @@ class TrendingPlace(BaseModel):
 class TrendingPlacesResponse(BaseModel):
     trendingPlaces: List[TrendingPlace]
 
+
 class WeatherResponse(BaseModel):
     current: Optional[Any] = None
     forecast: Optional[Any] = None
 
 
+class TicketmasterEvent(BaseModel):
+    name: str
+    id: str
+    url: Optional[str] = None
+    images: Optional[List[Any]] = None
+    dates: Optional[Any] = None
+
+
+class OpenTripMapPlace(BaseModel):
+    name: Optional[str] = None
+    xid: Optional[str] = None
+    kinds: Optional[str] = None
+    rate: Optional[int] = None
+    dist: Optional[float] = None
+    point: Optional[Any] = None
+
+
+class OpenTripMapResponse(BaseModel):
+    places: List[OpenTripMapPlace] = []
 
 
 class PlacesResponse(BaseModel):
     places: List[Any]
+
+
+class SavedTripOut(BaseModel):
+    id: str
+    normalized_key: str
+    trip_plan: Any
+    image_urls: List[str] = []
+    destination_iata: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    total_days: int = 1
+    trip_category: Optional[str] = None
+    traveler_mode: Optional[str] = None
+    unused_detours: Optional[List[Any]] = []
+    created_at: datetime.datetime
+
+    class Config:
+        from_attributes = True
+
+
+class TaskStatusResponse(BaseModel):
+    task_id: str
+    status: str
+    result: Optional[Any] = None

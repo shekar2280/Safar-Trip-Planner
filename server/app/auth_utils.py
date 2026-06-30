@@ -7,7 +7,7 @@ from app.config import settings
 
 SECRET_KEY = settings.jwt_secret
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
