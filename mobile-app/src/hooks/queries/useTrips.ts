@@ -173,3 +173,16 @@ export function useUpdateVisitedIndices() {
     },
   });
 }
+
+
+export function useRecommendedTrips() {
+  return useQuery({
+    queryKey: ["trips", "recommended"],
+    queryFn: async () => {
+      const jwt = await AsyncStorage.getItem(JWT_KEY);
+      if (!jwt) return [];
+      return await apiGet<any[]>("/api/v1/trips/recommended");
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+}
