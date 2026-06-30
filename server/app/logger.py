@@ -21,10 +21,17 @@ class JsonFormatter(logging.Formatter):
     }
 
     def format(self, record: logging.LogRecord) -> str:
+        try:
+            from app.middleware.correlation import request_id_ctx
+            request_id = request_id_ctx.get()
+        except Exception:
+            request_id = "-"
+
         log_entry = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": self.LEVEL_MAP.get(record.levelno, "INFO"),
             "logger": record.name,
+            "request_id": request_id,
             "message": record.getMessage(),
             "module": record.module,
             "function": record.funcName,

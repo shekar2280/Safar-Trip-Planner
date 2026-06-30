@@ -24,8 +24,10 @@ from app.services.weather_service import weather_service
 from app.services.opentripmap_service import opentripmap_service
 from app.config import settings
 from app.rate_limiter import limiter
+from app.middleware.idempotency import IdempotencyMiddleware
+from app.middleware.security import SecurityHeadersMiddleware
+from app.middleware.correlation import CorrelationIdMiddleware
 
-# Unconditionally initialize tables on startup if they don't exist
 Base.metadata.create_all(bind=engine)
 
 if settings.sentry_dsn:
@@ -72,6 +74,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(IdempotencyMiddleware)
+app.add_middleware(CorrelationIdMiddleware)
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     sentry_sdk.capture_exception(exc)
@@ -93,6 +99,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
+    print(f"DEBUG: Incoming request to {request.method} {request.url.path}")
     if settings.debug:
         api_logger.debug(
             "Incoming request",
@@ -136,10 +143,12 @@ async def startup():
     redis_url = settings.redis_url
     try:
         r = aioredis.from_url(redis_url, encoding="utf8", decode_responses=True)
+        app.state.redis = r
         FastAPICache.init(RedisBackend(r), prefix="safar-cache")
         api_logger.info("Safar API started with Redis cache", extra={"redis": redis_url.split("@")[-1]})
         asyncio.create_task(redis_pubsub_listener())
     except Exception as e:
+        app.state.redis = None
         api_logger.warning("Redis cache initialization failed, falling back to in-memory cache", extra={"error": str(e)})
         FastAPICache.init(InMemoryBackend(), prefix="safar-cache")
 
@@ -156,14 +165,12 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
         api_logger.info(f"WebSocket: Client {client_id} disconnected")
 
 @app.get("/healthz")
-async def healthz():
+async def healthz(request: Request):
     redis_status = "not_configured"
-    if settings.redis_url:
+    redis_client = getattr(request.app.state, "redis", None)
+    if redis_client:
         try:
-            r = aioredis.from_url(settings.redis_url, encoding="utf8", decode_responses=True)
-            # Write a dummy key to prevent 7-day inactivity deletion on free Redis tiers
-            await r.set("heartbeat", datetime.datetime.utcnow().isoformat(), ex=86400)
-            await r.close()
+            await redis_client.ping()
             redis_status = "active"
         except Exception as e:
             redis_status = "error"
