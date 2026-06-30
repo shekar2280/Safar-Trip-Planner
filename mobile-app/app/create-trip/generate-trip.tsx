@@ -156,13 +156,36 @@ export default function GenerateTrip() {
           FINAL_ITINERARY_PROMPT = FINAL_ITINERARY_PROMPT.replace(/{artist}/g, concertContext.concertData.artist);
         }
 
-        const result = await apiPost<{ itinerary: string, imageUrl?: string, imageUrls?: string[] }>("/api/v1/discovery/generate", {
+        const taskResponse = await apiPost<{ task_id: string, status: string }>("/api/v1/discovery/generate", {
           itineraryPrompt: FINAL_ITINERARY_PROMPT,
           locationName: tripData.destinationInfo?.name,
           tripCategory: category || "GENERAL",
           latitude: tripData.destinationInfo?.coordinates?.lat,
           longitude: tripData.destinationInfo?.coordinates?.lon,
         });
+
+        const taskId = taskResponse.task_id;
+        let finalResult: { itinerary: string; imageUrls: string[] } | null = null;
+        let pollAttempts = 0;
+        const maxPollAttempts = 30;
+
+        while (pollAttempts < maxPollAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          const taskStatus = await apiGet<{ task_id: string; status: string; result?: any }>(`/api/v1/discovery/tasks/${taskId}`);
+          if (taskStatus.status === "SUCCESS") {
+            finalResult = taskStatus.result;
+            break;
+          } else if (taskStatus.status === "FAILURE" || taskStatus.status === "REVOKED") {
+            throw new Error("AI Itinerary Generation failed on server");
+          }
+          pollAttempts++;
+        }
+
+        if (!finalResult) {
+          throw new Error("Itinerary generation timed out. Please try again.");
+        }
+
+        const result = finalResult;
 
         const rawAiResponse = cleanAiResponse(result.itinerary);
         const repairedJson = jsonrepair(rawAiResponse);
@@ -172,7 +195,7 @@ export default function GenerateTrip() {
         if ((!itineraryData.tripName || !itineraryData.tripName.trim()) && tripData.destinationInfo?.name) {
           itineraryData.tripName = tripData.destinationInfo.name;
         }
-        finalImageUrl = result.imageUrl || result.imageUrls || "";
+        finalImageUrl = result.imageUrls || [];
         destinationIata = aiData.destinationIata || "N/A";
 
         const jwt = await AsyncStorage.getItem(JWT_KEY);

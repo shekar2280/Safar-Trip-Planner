@@ -10,6 +10,8 @@ import {
   Keyboard,
   StatusBar,
   StyleSheet,
+  Image,
+  FlatList,
 } from "react-native";
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { useFocusEffect } from "expo-router";
@@ -22,10 +24,13 @@ import UserTripList from "@/src/components/trips/UserTripList";
 
 import GlobalLocationHeader from "@/src/components/common/GlobalLocationHeader";
 import { useUser } from "@/src/context/UserContext";
-import { useTrips, useDeleteTrip } from "@/src/hooks/queries/useTrips";
+import { useTrips, useDeleteTrip, useRecommendedTrips, tripQueryKeys } from "@/src/hooks/queries/useTrips";
 import { UserTrip } from "@/src/constants";
 import TripCardSkeleton from "@/src/components/skeleton/TripCardSkeleton";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useQueryClient } from "@tanstack/react-query";
+import { apiPost } from "@/src/lib/api";
+import SafarAlert from "@/src/components/ui/SafarAlert";
 
 const { width, height } = Dimensions.get("window");
 
@@ -36,20 +41,48 @@ export default function Mytrip() {
   const colors = useThemeColors();
   const deleteTrip = useDeleteTrip();
   const { data: userTrips = [], isLoading: tripsLoading, refetch } = useTrips();
+  const { data: recommendedTrips = [], refetch: refetchRecommended } = useRecommendedTrips();
+  const queryClient = useQueryClient();
+  
   const loading = authLoading || tripsLoading;
 
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isManualRefresh, setIsManualRefresh] = useState(false);
+  const [cloningId, setCloningId] = useState<string | null>(null);
+  const [selectedRecTrip, setSelectedRecTrip] = useState<any>(null);
   const firstName = userProfile?.fullName?.trim()?.split(" ")[0] || "Explorer";
 
   const handleDelete = (deletedId: string) => {
     deleteTrip.mutate(deletedId);
   };
 
+  const handleCloneRecommended = async (item: any) => {
+    try {
+      setCloningId(item.id);
+      await apiPost("/api/v1/trips", {
+        trip_plan: item.trip_plan,
+        image_urls: item.image_urls,
+        total_days: item.total_days,
+        traveler: { id: 1, title: "Solo", desc: "A solo traveler", people: "1" },
+        traveler_mode: item.traveler_mode || "SOLO",
+        concert_data: null
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: tripQueryKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: ["trips", "recommended"] })
+      ]);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setCloningId(null);
+      setSelectedRecTrip(null);
+    }
+  };
+
   const handleManualRefresh = async () => {
     setIsManualRefresh(true);
-    await refetch();
+    await Promise.all([refetch(), refetchRecommended()]);
     setIsManualRefresh(false);
   };
 
@@ -201,6 +234,49 @@ export default function Mytrip() {
     return <StartNewTripCard />;
   };
 
+  const footer = useMemo(() => {
+    if (recommendedTrips.length === 0) return null;
+    return (
+      <View style={{ marginTop: 30, paddingBottom: 50 }}>
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.TEXT }]}>Recommended Trips</Text>
+          <View style={[styles.goldDot, { backgroundColor: colors.SECONDARY }]} />
+        </View>
+        <FlatList
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          data={recommendedTrips}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ paddingVertical: 10 }}
+          renderItem={({ item }) => {
+            const plan = item.trip_plan || {};
+            const tripName = plan.tripName || plan.trip_name || ("Trip to " + item.normalized_key);
+            const img = item.image_urls?.[0] || "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=300&q=80";
+            return (
+              <TouchableOpacity
+                onPress={() => setSelectedRecTrip(item)}
+                style={[styles.recCard, { backgroundColor: colors.SURFACE, borderColor: colors.BORDER }]}
+              >
+                <Image
+                  source={{ uri: img }}
+                  style={styles.recImage}
+                />
+                <View style={styles.recContent}>
+                  <Text style={[styles.recTitle, { color: colors.TEXT }]} numberOfLines={1}>
+                    {tripName}
+                  </Text>
+                  <Text style={[styles.recSubtitle, { color: colors.MUTED_TEXT }]}>
+                    {item.total_days} Days • {item.trip_category || "General"}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          }}
+        />
+      </View>
+    );
+  }, [recommendedTrips, colors]);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.BACKGROUND }}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
@@ -210,9 +286,21 @@ export default function Mytrip() {
         isPaused={isSearching}
         ListHeaderComponent={header}
         ListEmptyComponent={renderEmpty()}
+        ListFooterComponent={footer}
         contentContainerStyle={{ backgroundColor: colors.BACKGROUND }}
         refreshing={isManualRefresh}
         onRefresh={handleManualRefresh}
+      />
+      <SafarAlert
+        visible={!!selectedRecTrip}
+        title="Clone Recommended Journey"
+        message={`Would you like to import "${selectedRecTrip?.trip_plan?.tripName || 'this journey'}" to your collection as a new trip?`}
+        type="confirm"
+        confirmText="Clone"
+        cancelText="Cancel"
+        loading={cloningId !== null}
+        onConfirm={() => handleCloneRecommended(selectedRecTrip)}
+        onCancel={() => setSelectedRecTrip(null)}
       />
     </View>
   );
@@ -342,5 +430,42 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: 8,
     marginBottom: 20,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    marginBottom: 15,
+  },
+  sectionTitle: {
+    fontFamily: "playfairBold",
+    fontSize: 22,
+  },
+  recCard: {
+    width: 220,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+    marginRight: 15,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+  },
+  recImage: {
+    width: "100%",
+    height: 120,
+  },
+  recContent: {
+    padding: 12,
+  },
+  recTitle: {
+    fontFamily: "outfitBold",
+    fontSize: 15,
+    marginBottom: 4,
+  },
+  recSubtitle: {
+    fontFamily: "outfit",
+    fontSize: 12,
   },
 });
