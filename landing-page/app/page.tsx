@@ -35,7 +35,7 @@ export default function SafarLanding() {
           <li><a href="#suite" className="text-[#6b6560] no-underline hover:text-[#C9A84C] transition-colors">Features</a></li>
           <li><a href="#tech" className="text-[#6b6560] no-underline hover:text-[#C9A84C] transition-colors">Tech</a></li>
         </ul>
-        <a className="bg-[#C9A84C] text-black px-6 py-2.5 rounded-full font-['DM_Sans'] text-[0.8rem] font-medium tracking-wide hover:bg-[#EAB308] transition-all no-underline" href="https://expo.dev/accounts/shekar-safar/projects/safar/builds/0d0fd110-0b84-4032-96f1-fafb0add09cc" target="_blank" rel="noopener noreferrer">Download APK</a>
+        <a className="bg-[#C9A84C] text-black px-6 py-2.5 rounded-full font-['DM_Sans'] text-[0.8rem] font-medium tracking-wide hover:bg-[#EAB308] transition-all no-underline" href="/application-493a2ae5-0ad2-44ab-b1c4-fb0f2100ffd4.apk" download>Download APK</a>
       </nav>
 
       <section className="min-h-screen flex flex-col items-center justify-center text-center px-8 md:px-16 pt-32 pb-16 relative overflow-hidden">
@@ -211,7 +211,7 @@ export default function SafarLanding() {
           </div>
 
           <div className="flex flex-col gap-6 items-start md:items-end">
-            <a className="bg-[#C9A84C] text-black px-8 py-3 rounded-full font-medium hover:bg-[#EAB308] transition-all no-underline inline-flex items-center gap-2" href="https://expo.dev/accounts/shekar-safar/projects/safar/builds/0d0fd110-0b84-4032-96f1-fafb0add09cc" target="_blank" rel="noopener noreferrer">
+            <a className="bg-[#C9A84C] text-black px-8 py-3 rounded-full font-medium hover:bg-[#EAB308] transition-all no-underline inline-flex items-center gap-2" href="/application-493a2ae5-0ad2-44ab-b1c4-fb0f2100ffd4.apk" download>
               <Download size={18} /> Get the App
             </a>
             <div className="flex flex-col gap-2 items-start md:items-end">
