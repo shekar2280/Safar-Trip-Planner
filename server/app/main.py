@@ -28,7 +28,15 @@ from app.middleware.idempotency import IdempotencyMiddleware
 from app.middleware.security import SecurityHeadersMiddleware
 from app.middleware.correlation import CorrelationIdMiddleware
 
+from sqlalchemy import text
 Base.metadata.create_all(bind=engine)
+try:
+    with engine.connect() as conn:
+        conn.execute(text("ALTER TABLE user_trips ADD COLUMN IF NOT EXISTS last_known_lat FLOAT;"))
+        conn.execute(text("ALTER TABLE user_trips ADD COLUMN IF NOT EXISTS last_known_lon FLOAT;"))
+        conn.commit()
+except Exception as e:
+    api_logger.error(f"Startup migration failed: {e}")
 
 if settings.sentry_dsn:
     sentry_sdk.init(

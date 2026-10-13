@@ -79,6 +79,8 @@ class UserTrip(Base):
     archived_spendings = Column(JSON, nullable=True)
     concert_data = Column(JSON, nullable=True)
     unused_detours = Column(JSON, default=list)
+    last_known_lat = Column(Float, nullable=True)
+    last_known_lon = Column(Float, nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
@@ -87,6 +89,32 @@ class UserTrip(Base):
     __table_args__ = (
         Index("idx_user_trips_user_created", "user_id", created_at.desc()),
     )
+
+
+class TripMember(Base):
+    __tablename__ = "trip_members"
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=_uuid, index=True)
+    user_trip_id = Column(UUID(as_uuid=False), ForeignKey("user_trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    email = Column(String, nullable=False, index=True)
+    role = Column(String, default="editor")
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    user_trip = relationship("UserTrip", backref="members")
+
+
+class TripVote(Base):
+    __tablename__ = "trip_votes"
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=_uuid, index=True)
+    user_trip_id = Column(UUID(as_uuid=False), ForeignKey("user_trips.id", ondelete="CASCADE"), nullable=False, index=True)
+    place_xid = Column(String, nullable=False, index=True)
+    user_id = Column(UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    vote = Column(Integer, default=1)  # 1 for upvote, -1 for downvote
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    user_trip = relationship("UserTrip", backref="votes")
+    user = relationship("User")
 
 
 class TrendingCache(Base):

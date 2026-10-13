@@ -57,3 +57,8 @@ def get_task_status(task_id: str):
         "status": res.status,
         "result": str(res.result) if res.ready() and isinstance(res.result, Exception) else res.result
     }
+
+
+@router.get("/voice-guide")
+async def get_voice_guide(placeName: str):
+    return await DiscoveryService.get_voice_guide(placeName)

@@ -177,3 +177,30 @@ class TaskStatusResponse(BaseModel):
     task_id: str
     status: str
     result: Optional[Any] = None
+
+
+class TripMemberCreate(BaseModel):
+    email: str
+
+
+class TripMemberOut(BaseModel):
+    id: str
+    user_trip_id: str
+    email: str
+    role: str
+    created_at: datetime.datetime
+
+    class Config:
+        from_attributes = True
+
+
+class TripVoteSubmit(BaseModel):
+    place_xid: str
+    vote: int  # 1 for upvote, -1 for downvote
+
+
+class TripVoteStatus(BaseModel):
+    place_xid: str
+    upvotes: int
+    downvotes: int
+    my_vote: Optional[int] = None
