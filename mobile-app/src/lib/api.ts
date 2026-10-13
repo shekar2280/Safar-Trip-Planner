@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
 import * as Sentry from "@sentry/react-native";
 import { SafarUser } from "../constants";
 
@@ -27,7 +28,7 @@ function buildApiUrl(endpoint: string, params?: Record<string, string>): string 
 }
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
-  const token = await AsyncStorage.getItem(JWT_KEY);
+  const token = await SecureStore.getItemAsync(JWT_KEY);
   const headers: Record<string, string> = { "ngrok-skip-browser-warning": "69420" };
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
@@ -53,7 +54,7 @@ export async function syncUserWithBackend(firebaseIdToken: string): Promise<Safa
   }
 
   const data = await res.json();
-  await AsyncStorage.setItem(JWT_KEY, data.access_token);
+  await SecureStore.setItemAsync(JWT_KEY, data.access_token);
   await AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user));
   return data.user;
 }
@@ -80,7 +81,8 @@ export async function getMe(): Promise<SafarUser | null> {
 }
 
 export async function clearSession(): Promise<void> {
-  await AsyncStorage.multiRemove([JWT_KEY, USER_KEY]);
+  await SecureStore.deleteItemAsync(JWT_KEY);
+  await AsyncStorage.removeItem(USER_KEY);
 }
 
 export async function apiPost<T>(endpoint: string, body: unknown): Promise<T> {

@@ -1,9 +1,8 @@
 import { QueryClient, onlineManager } from "@tanstack/react-query";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "../utils/storage";
 import NetInfo from "@react-native-community/netinfo";
 import { ApiError } from "./api";
-
 onlineManager.setEventListener((setOnline) => {
   return NetInfo.addEventListener((state) => {
     setOnline(!!state.isConnected);
@@ -44,7 +43,14 @@ export const queryClient = new QueryClient({
 });
 
 export const asyncStoragePersister = createAsyncStoragePersister({
-  storage: AsyncStorage,
+  storage: {
+    getItem: (key) => {
+      const value = storage.getString(key);
+      return value === undefined ? null : value;
+    },
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
+  },
   key: "SAFAR_QUERY_CACHE",
   throttleTime: 1000,
   serialize: (client) => {
