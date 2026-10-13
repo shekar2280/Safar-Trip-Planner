@@ -7,17 +7,23 @@ async def call_gemini_with_resilience(prompt: str) -> str:
     client = genai.Client(api_key=settings.google_generative_ai_api_key)
     try:
         response = await client.aio.models.generate_content(
-            model='gemini-2.5-flash',
+            model='gemini-3.5-flash-lite',
             contents=prompt,
         )
         return response.text
     except Exception:
-        # Fallback to gemini-1.5-flash
-        response = await client.aio.models.generate_content(
-            model='gemini-1.5-flash',
-            contents=prompt,
-        )
-        return response.text
+        try:
+            response = await client.aio.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=prompt,
+            )
+            return response.text
+        except Exception:
+            response = await client.aio.models.generate_content(
+                model='gemini-1.5-flash',
+                contents=prompt,
+            )
+            return response.text
 
 async def get_pexels_image(query: str) -> str:
     if not settings.pexels_api_key:
