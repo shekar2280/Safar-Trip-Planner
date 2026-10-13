@@ -49,7 +49,9 @@ export const asyncStoragePersister = createAsyncStoragePersister({
       return value === undefined ? null : value;
     },
     setItem: (key, value) => storage.set(key, value),
-    removeItem: (key) => storage.delete(key),
+    removeItem: (key) => {
+      storage.remove(key);
+    },
   },
   key: "SAFAR_QUERY_CACHE",
   throttleTime: 1000,
@@ -80,7 +82,7 @@ export const asyncStoragePersister = createAsyncStoragePersister({
         });
       }
       return JSON.stringify(cloned);
-    } catch (e) {
+    } catch {
       return JSON.stringify(client);
     }
   },
