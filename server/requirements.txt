@@ -6,7 +6,7 @@ python-dotenv
 httpx
 google-genai
 slowapi
-python-jose[cryptography]
+pyjwt[crypto]
 fastapi-cache2[redis]
 sqlalchemy
 psycopg2-binary
