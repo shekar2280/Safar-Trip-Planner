@@ -9,12 +9,14 @@ export const LocationStatus: React.FC<LocationStatusProps> = ({
   effectiveLocation,
   isFinished,
   onRefresh,
+  coordinateSource,
 }) => {
   const colors = useThemeColors();
 
   const getStatusColor = () => {
     if (isFinished) return colors.GRAY;
-    if (effectiveLocation) return colors.GREEN;
+    if (coordinateSource === "live") return colors.GREEN;
+    if (coordinateSource === "cache" || coordinateSource === "city") return colors.GOLD;
     return colors.GOLD;
   };
 
@@ -67,15 +69,23 @@ export const LocationStatus: React.FC<LocationStatusProps> = ({
             <Text style={[styles.locationStatusText, { color: colors.TEXT }]}>
               {isFinished
                 ? "Journey History"
-                : effectiveLocation
+                : coordinateSource === "live"
                 ? "Using Live GPS"
+                : coordinateSource === "cache"
+                ? "Using Cached Location"
+                : coordinateSource === "city"
+                ? "Using City Center"
                 : "Searching Location..."}
             </Text>
             <Text style={[styles.subText, { color: colors.MUTED_TEXT }]}>
               {isFinished
                 ? "Coordinates Finalized"
-                : effectiveLocation
+                : coordinateSource === "live"
                 ? "Distances updating in real-time"
+                : coordinateSource === "cache"
+                ? "GPS lost; using last known coordinates"
+                : coordinateSource === "city"
+                ? "GPS lost; using city center base coordinates"
                 : "Waiting for GPS signal"}
             </Text>
           </View>

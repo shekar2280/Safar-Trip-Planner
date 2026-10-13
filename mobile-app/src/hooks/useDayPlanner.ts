@@ -1,11 +1,19 @@
-import { useState, useMemo } from "react";
-import { Linking } from "react-native";
+import { useState, useMemo, useEffect } from "react";
+import { Linking, Alert } from "react-native";
 import { useActiveTrip } from "@/src/context/ActiveTripContext";
 import { auth } from "@/src/lib/firebase";
 import { fallbackImages } from "@/src/constants";
 import { PlaceItem, SightItem, ExperienceItem, JourneyItem, VisibilityState, LocalExperience } from "@/src/constants";
 import { useLocationTracker } from "@/src/hooks/useLocationTracker";
 import { getDistance } from "@/src/utils/geoUtils";
+import { apiGet, apiPost } from "@/src/lib/api";
+
+let Speech: any;
+try {
+  Speech = require("expo-speech");
+} catch (e) {
+  Speech = null;
+}
 
 export const useDayPlanner = () => {
   const user = auth.currentUser;
@@ -25,7 +33,18 @@ export const useDayPlanner = () => {
   const [showConcludeAlert, setShowConcludeAlert] = useState(false);
   const isFinished = activeTrip?.isFinished || false;
 
-  const effectiveLocation = userLocation;
+  const [resolvedCoords, setResolvedCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [coordinateSource, setCoordinateSource] = useState<string>("searching");
+
+  const effectiveLocation = useMemo(() => {
+    if (userLocation) return userLocation;
+    return resolvedCoords;
+  }, [userLocation, resolvedCoords]);
+
+  const currentSource = useMemo(() => {
+    if (userLocation) return "live";
+    return coordinateSource;
+  }, [userLocation, coordinateSource]);
 
   const randomFallback = useMemo(() => {
     return fallbackImages[Math.floor(Math.random() * fallbackImages.length)];
@@ -165,6 +184,146 @@ export const useDayPlanner = () => {
     setConcluding(false);
   };
 
+  const [rawDetours, setRawDetours] = useState<any[]>([]);
+  const [remainingBudget, setRemainingBudget] = useState<number | null>(null);
+  const [detoursLoading, setDetoursLoading] = useState(false);
+  const [playingNarrationXid, setPlayingNarrationXid] = useState<string | null>(null);
+  const [detourQuery, setDetourQuery] = useState("");
+
+  const fetchDetours = async () => {
+    if (!activeTrip) return;
+    try {
+      setDetoursLoading(true);
+      let url = `/api/v1/trips/${activeTrip.id}/detours`;
+      
+      const params: string[] = [];
+      if (userLocation?.latitude && userLocation?.longitude) {
+        params.push(`lat=${userLocation.latitude}`);
+        params.push(`lon=${userLocation.longitude}`);
+      }
+      
+      if (params.length > 0) {
+        url += `?${params.join("&")}`;
+      }
+      
+      const res = await apiGet<any>(url);
+      if (res) {
+        setRawDetours(res.detours || []);
+        setRemainingBudget(res.remaining_budget);
+        
+        if (res.resolved_lat && res.resolved_lon) {
+          setResolvedCoords({
+            latitude: res.resolved_lat,
+            longitude: res.resolved_lon
+          });
+        }
+        if (res.coordinate_source) {
+          setCoordinateSource(res.coordinate_source);
+        }
+      }
+    } catch (e) {
+      console.error("Error fetching detours:", e);
+    } finally {
+      setDetoursLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDetours();
+  }, [activeTrip?.id, userLocation]);
+
+  const detours = useMemo(() => {
+    const query = detourQuery.trim().toLowerCase();
+    if (!query) return rawDetours;
+
+    const distanceMatch = query.match(/(\d+)\s*(?:km|kilometers|kilometer)/);
+    const maxDistance = distanceMatch ? parseFloat(distanceMatch[1]) : null;
+
+    const cleanQuery = query
+      .replace(/\d+\s*(?:km|kilometers|kilometer)/g, "")
+      .replace(/within|near|under|less than|places|place/g, "")
+      .trim();
+
+    const keywords = cleanQuery ? cleanQuery.split(/\s+/) : [];
+
+    return rawDetours.filter(d => {
+      if (maxDistance !== null && d.distance_km !== null && d.distance_km > maxDistance) {
+        return false;
+      }
+      if (keywords.length > 0) {
+        return keywords.every(kw => 
+          (d.name || "").toLowerCase().includes(kw) || 
+          (d.kinds || "").toLowerCase().includes(kw)
+        );
+      }
+      return true;
+    });
+  }, [rawDetours, detourQuery]);
+
+  const handleVote = async (placeXid: string, voteValue: number) => {
+    if (!activeTrip) return;
+    try {
+      setRawDetours(prev => prev.map(d => {
+        if (d.xid === placeXid) {
+          const currentVote = d.my_vote || 0;
+          let upDiff = 0;
+          let downDiff = 0;
+          
+          if (currentVote === 1) upDiff = -1;
+          if (currentVote === -1) downDiff = -1;
+          
+          if (voteValue === 1) upDiff += 1;
+          if (voteValue === -1) downDiff += 1;
+
+          return {
+            ...d,
+            my_vote: voteValue === currentVote ? 0 : voteValue,
+            upvotes: Math.max(0, d.upvotes + upDiff),
+            downvotes: Math.max(0, d.downvotes + downDiff)
+          };
+        }
+        return d;
+      }));
+
+      await apiPost(`/api/v1/trips/${activeTrip.id}/votes`, {
+        place_xid: placeXid,
+        vote: voteValue
+      });
+      fetchDetours();
+    } catch (e) {
+      console.error("Error voting:", e);
+    }
+  };
+
+  const handleSpeakGuide = async (placeName: string, xid: string) => {
+    if (playingNarrationXid === xid) {
+      if (Speech) {
+        Speech.stop();
+      }
+      setPlayingNarrationXid(null);
+      return;
+    }
+
+    try {
+      setPlayingNarrationXid(xid);
+      const res = await apiGet<{ transcript: string }>(`/api/v1/discovery/voice-guide?placeName=${encodeURIComponent(placeName)}`);
+      if (res && res.transcript) {
+        if (Speech) {
+          Speech.speak(res.transcript, {
+            onDone: () => setPlayingNarrationXid(null),
+            onError: () => setPlayingNarrationXid(null)
+          });
+        } else {
+          Alert.alert("Local Audio Guide", res.transcript);
+          setPlayingNarrationXid(null);
+        }
+      }
+    } catch (e) {
+      console.error("Error speaking narration:", e);
+      setPlayingNarrationXid(null);
+    }
+  };
+
   return {
     activeTrip,
     isFinished,
@@ -187,5 +346,15 @@ export const useDayPlanner = () => {
     handleMarkAsDone,
     handleSkipPlace,
     handleConfirmConclude,
+    detours,
+    remainingBudget,
+    detoursLoading,
+    playingNarrationXid,
+    handleVote,
+    handleSpeakGuide,
+    detourQuery,
+    setDetourQuery,
+    currentSource,
+    fetchDetours,
   };
 };

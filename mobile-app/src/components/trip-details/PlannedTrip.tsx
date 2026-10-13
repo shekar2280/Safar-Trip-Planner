@@ -138,81 +138,78 @@ export default function PlannedTrip({
       </View>
 
       <View style={styles.itineraryList}>
-        {places.length > 0 && renderPlaceItem(places[0], 0)}
+        {isActive || isFinished ? (
+          <>
+            {places.map((item, idx) => renderPlaceItem(item, idx, false, idx === places.length - 1))}
+            {isActive && onNavigateToActive && (
+              <TouchableOpacity
+                style={[styles.activeTripButton, { backgroundColor: colors.GOLD, marginTop: 16 }]}
+                onPress={onNavigateToActive}
+              >
+                <Ionicons name="compass-outline" size={20} color={Colors.BLACK} style={{ marginRight: 8 }} />
+                <Text style={[styles.activeTripButtonText, { color: Colors.BLACK }]}>Go To Active Trip</Text>
+                <Ionicons name="arrow-forward" size={16} color={Colors.BLACK} style={{ marginLeft: "auto" }} />
+              </TouchableOpacity>
+            )}
+          </>
+        ) : (
+          <>
+            {places.length > 0 && renderPlaceItem(places[0], 0)}
 
-        {places.length > 1 && (
-          <View style={styles.lockedContainer}>
-            <View style={styles.blurredItemsWrapper}>
-              {places.slice(1, 2).map((item, idx) => renderPlaceItem(item, idx + 1, true, true))}
-              <LinearGradient
-                colors={["rgba(255,255,255,0)", isDark ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.8)", colors.BACKGROUND]}
-                style={StyleSheet.absoluteFillObject}
-                pointerEvents="none"
-              />
-            </View>
-
-            <View style={[styles.lockOverlayContainer, { zIndex: 10 }]}>
-              {isFinished ? (
-                <View style={[styles.premiumLockCard, { opacity: 0.95 }]}>
-                  <LinearGradient colors={["#262626", "#1a1a1a"]} style={styles.gradientBg}>
-                    <View style={styles.lockIconContainer}>
-                      <Ionicons name="trophy" size={28} color={colors.GOLD} />
-                      <View style={[styles.lockBadge, { backgroundColor: colors.GOLD }]}>
-                        <Ionicons name="checkmark-sharp" size={12} color={Colors.BLACK} />
-                      </View>
-                    </View>
-                    <View style={{ alignItems: 'center' }}>
-                      <Text style={[styles.lockTitle, { color: Colors.WHITE }]}>Journey Completed</Text>
-                      <Text style={[styles.lockSubtitle, { color: "rgba(255,255,255,0.6)", textAlign: 'center' }]}>
-                        We hope you had a magical experience!
-                      </Text>
-                    </View>
-                  </LinearGradient>
+            {places.length > 1 && (
+              <View style={styles.lockedContainer}>
+                <View style={styles.blurredItemsWrapper}>
+                  {places.slice(1, 2).map((item, idx) => renderPlaceItem(item, idx + 1, true, true))}
+                  <LinearGradient
+                    colors={["rgba(255,255,255,0)", isDark ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.8)", colors.BACKGROUND]}
+                    style={StyleSheet.absoluteFillObject}
+                    pointerEvents="none"
+                  />
                 </View>
-              ) : (
-                <TouchableOpacity
-                  activeOpacity={0.95}
-                  onPress={isActive ? onNavigateToActive : onActivate}
-                  style={styles.premiumLockCard}
-                >
-                  <LinearGradient colors={["#262626", "#1a1a1a"]} style={styles.gradientBg}>
-                    <View style={styles.lockIconContainer}>
-                      <Ionicons
-                        name={isActive ? "compass" : "sparkles"}
-                        size={28}
-                        color={colors.GOLD}
-                      />
-                      <View style={styles.lockBadge}>
+
+                <View style={[styles.lockOverlayContainer, { zIndex: 10 }]}>
+                  <TouchableOpacity
+                    activeOpacity={0.95}
+                    onPress={onActivate}
+                    style={styles.premiumLockCard}
+                  >
+                    <LinearGradient colors={["#262626", "#1a1a1a"]} style={styles.gradientBg}>
+                      <View style={styles.lockIconContainer}>
                         <Ionicons
-                          name={isActive ? "navigate" : "lock-closed"}
-                          size={12}
+                          name="sparkles"
+                          size={28}
+                          color={colors.GOLD}
+                        />
+                        <View style={styles.lockBadge}>
+                          <Ionicons
+                            name="lock-closed"
+                            size={12}
+                            color={Colors.BLACK}
+                          />
+                        </View>
+                      </View>
+                      <Text style={[styles.lockTitle, { color: Colors.WHITE }]}>
+                        Unlock The Full Guide
+                      </Text>
+                      <Text style={[styles.lockSubtitle, { color: "rgba(255,255,255,0.6)" }]}>
+                        Activate your trip to reveal your full daily schedule, local hidden gems, and AI-powered travel tools.
+                      </Text>
+                      <View style={[styles.unlockButton, { backgroundColor: colors.GOLD }]}>
+                        <Text style={[styles.unlockButtonText, { color: Colors.BLACK }]}>
+                          Activate Trip
+                        </Text>
+                        <Ionicons
+                          name="chevron-forward"
+                          size={16}
                           color={Colors.BLACK}
                         />
                       </View>
-                    </View>
-                    <Text style={[styles.lockTitle, { color: Colors.WHITE }]}>
-                      {isActive ? "Ready to Explore?" : "Unlock The Full Guide"}
-                    </Text>
-                    <Text style={[styles.lockSubtitle, { color: "rgba(255,255,255,0.6)" }]}>
-                      {isActive
-                        ? "Jump into the Live Guide to get real-time navigation, distances, and your full Fog-of-War itinerary."
-                        : "Activate your trip to reveal your full daily schedule, local hidden gems, and AI-powered travel tools."}
-                    </Text>
-                    <View style={[styles.unlockButton, { backgroundColor: colors.GOLD }]}>
-                      <Text style={[styles.unlockButtonText, { color: Colors.BLACK }]}>
-                        {isActive ? "GO LIVE" : "Activate Trip"}
-                      </Text>
-                      <Ionicons
-                        name={isActive ? "compass" : "chevron-forward"}
-                        size={16}
-                        color={Colors.BLACK}
-                      />
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
+                    </LinearGradient>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </>
         )}
       </View>
       <View style={styles.attributionContainer}>
@@ -457,5 +454,17 @@ const styles = StyleSheet.create({
     fontFamily: 'outfitBold',
     fontSize: 8,
     letterSpacing: 1.5,
+  },
+  activeTripButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+  },
+  activeTripButtonText: {
+    fontFamily: "outfitBold",
+    fontSize: 15,
   },
 });

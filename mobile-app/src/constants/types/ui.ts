@@ -109,6 +109,7 @@ export interface LocationStatusProps {
   isFinished: boolean;
   isDark: boolean;
   onRefresh: () => void;
+  coordinateSource?: string;
 }
 
 export type VisibilityState = "full" | "teaser" | "locked";
