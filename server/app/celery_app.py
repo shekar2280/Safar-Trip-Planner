@@ -10,11 +10,12 @@ def get_celery_redis_url(url):
 
 celery_app = Celery(
     "safar_worker",
-    broker=get_celery_redis_url(os.getenv("CELERY_BROKER_URL", settings.redis_url)),
-    backend=get_celery_redis_url(os.getenv("CELERY_RESULT_BACKEND", settings.redis_url))
+    broker=get_celery_redis_url(settings.redis_url),
+    backend=get_celery_redis_url(settings.redis_url)
 )
 
 celery_app.conf.update(
+    result_backend=get_celery_redis_url(settings.redis_url),
     task_serializer="json",
     accept_content=["json"],
     result_serializer="json",

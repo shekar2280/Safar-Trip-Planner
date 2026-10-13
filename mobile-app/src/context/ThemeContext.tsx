@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useColorScheme } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "../utils/storage";
 
 type ThemeMode = "light" | "dark";
 
@@ -14,26 +14,15 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
-  const [theme, setTheme] = useState<ThemeMode>(systemScheme || "light");
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const savedTheme = storage.getString("user-theme");
+    return (savedTheme as ThemeMode) || systemScheme || "light";
+  });
 
-  useEffect(() => {
-    const loadTheme = async () => {
-      const savedTheme = await AsyncStorage.getItem("user-theme");
-      if (savedTheme) {
-        setTheme(savedTheme as ThemeMode);
-      }
-      setIsLoaded(true);
-    };
-    loadTheme();
-  }, []);
-
-  if (!isLoaded) return null;
-
-  const toggleTheme = async () => {
+  const toggleTheme = () => {
     const newTheme = theme === "light" ? "dark" : "light";
     setTheme(newTheme);
-    await AsyncStorage.setItem("user-theme", newTheme);
+    storage.set("user-theme", newTheme);
   };
 
   return (

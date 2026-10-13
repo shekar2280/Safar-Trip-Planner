@@ -1,8 +1,8 @@
 import { QueryClient, onlineManager } from "@tanstack/react-query";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { storage } from "../utils/storage";
 import NetInfo from "@react-native-community/netinfo";
-
+import { ApiError } from "./api";
 onlineManager.setEventListener((setOnline) => {
   return NetInfo.addEventListener((state) => {
     setOnline(!!state.isConnected);
@@ -12,7 +12,14 @@ onlineManager.setEventListener((setOnline) => {
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: (failureCount, error) => {
+        if (error instanceof ApiError) {
+          if (error.status === 429 || error.status === 401 || error.status === 403) {
+            return false;
+          }
+        }
+        return failureCount < 2;
+      },
       refetchOnWindowFocus: false,
       staleTime: 60 * 60 * 1000,
       gcTime: 7 * 24 * 60 * 60 * 1000,
@@ -20,15 +27,32 @@ export const queryClient = new QueryClient({
     },
     mutations: {
       networkMode: "offlineFirst",
-      retry: 3,
-      retryDelay: (attempt) =>
-        Math.min(attempt > 1 ? 2 ** attempt * 1000 : 1000, 30 * 1000),
+      retry: (failureCount, error) => {
+        if (error instanceof ApiError) {
+          if (error.status === 429 || error.status === 401 || error.status === 403) {
+            return false;
+          }
+        }
+        return failureCount < 3;
+      },
+      retryDelay: (attempt) => {
+        return Math.min(attempt > 1 ? 2 ** attempt * 1000 : 1000, 30 * 1000);
+      },
     },
   },
 });
 
 export const asyncStoragePersister = createAsyncStoragePersister({
-  storage: AsyncStorage,
+  storage: {
+    getItem: (key) => {
+      const value = storage.getString(key);
+      return value === undefined ? null : value;
+    },
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => {
+      storage.remove(key);
+    },
+  },
   key: "SAFAR_QUERY_CACHE",
   throttleTime: 1000,
   serialize: (client) => {
@@ -58,7 +82,7 @@ export const asyncStoragePersister = createAsyncStoragePersister({
         });
       }
       return JSON.stringify(cloned);
-    } catch (e) {
+    } catch {
       return JSON.stringify(client);
     }
   },

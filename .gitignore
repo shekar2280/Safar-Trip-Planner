@@ -37,6 +37,5 @@ app screenshots/VideoCapture_20260426-003403.jpg
 
 server/firebase-service-account.json
 rules.md
-
-# Landing Page APKs
+*.apk
 landing-page/public/*.apk

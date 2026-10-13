@@ -26,7 +26,7 @@ async def sync_user(request: Request, body: schemas.SyncUserRequest, db: Session
     photo_url = decoded.get("picture")
 
     user = db.query(models.User).filter(models.User.firebase_uid == firebase_uid).first()
-    now = datetime.datetime.utcnow()
+    now = datetime.datetime.now(datetime.timezone.utc)
     is_new_user = user is None
 
     if user:
@@ -95,7 +95,7 @@ async def update_me(
             {models.User.is_name_custom: True}
         )
     
-    current_user.updated_at = datetime.datetime.utcnow()
+    current_user.updated_at = datetime.datetime.now(datetime.timezone.utc)
     db.commit()
     db.refresh(current_user)
     

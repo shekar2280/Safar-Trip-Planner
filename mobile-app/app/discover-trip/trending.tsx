@@ -74,8 +74,14 @@ export default function TrendingTrips() {
     }, 300);
   };
 
-  const { data: places = [], isLoading: loading } = useTrendingPlaces(activeCountry);
+  const { data: places = [], isLoading: loading, isError, refetch } = useTrendingPlaces(activeCountry);
   const { isConnected } = useNetInfo();
+
+  useEffect(() => {
+    if (isError) {
+      setAlertVisible(true);
+    }
+  }, [isError]);
 
   useEffect(() => {
     async function setupLocation() {
@@ -434,6 +440,20 @@ export default function TrendingTrips() {
             </View>
           )}
         />
+      ) : isError ? (
+        <View style={styles.errorContainer}>
+          <Ionicons name="alert-circle-outline" size={60} color={colors.MUTED_TEXT} />
+          <Text style={[styles.errorTitle, { color: colors.TEXT }]}>Connection Error</Text>
+          <Text style={[styles.errorDesc, { color: colors.MUTED_TEXT }]}>
+            Please verify your connection and try again.
+          </Text>
+          <TouchableOpacity
+            style={[styles.retryButton, { backgroundColor: colors.GOLD }]}
+            onPress={() => refetch()}
+          >
+            <Text style={styles.retryButtonText}>Try Again</Text>
+          </TouchableOpacity>
+        </View>
       ) : (
         <FlatList
           key="places-list"
@@ -614,6 +634,26 @@ const styles = StyleSheet.create({
     color: "#000",
     fontFamily: "outfitBold",
     fontSize: 12,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 40,
+  },
+  retryButton: {
+    marginTop: 20,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  retryButtonText: {
+    color: "#000",
+    fontFamily: "outfitBold",
+    fontSize: 14,
   },
 });
 

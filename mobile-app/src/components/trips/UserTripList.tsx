@@ -11,12 +11,14 @@ export default function UserTripList({
   isPaused,
   ListHeaderComponent,
   ListEmptyComponent,
+  ListFooterComponent,
   contentContainerStyle,
   refreshing,
   onRefresh
 }: UserTripListProps & {
   ListHeaderComponent?: React.ComponentType<any> | React.ReactElement | null;
   ListEmptyComponent?: React.ComponentType<any> | React.ReactElement | null;
+  ListFooterComponent?: React.ComponentType<any> | React.ReactElement | null;
   contentContainerStyle?: any;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -30,12 +32,12 @@ export default function UserTripList({
 
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 40 }).current;
 
-  const renderItem = useCallback(({ item }: { item: any }) => (
+  const renderItem = useCallback(({ item, index }: { item: any; index: number }) => (
     <UserTripCard
       trip={item}
       onDelete={onDelete}
       isPaused={isPaused}
-      isVisible={visibleItems.size === 0 ? true : visibleItems.has(String(item.id))}
+      isVisible={visibleItems.size === 0 ? index === 0 : visibleItems.has(String(item.id))}
     />
   ), [onDelete, isPaused, visibleItems]);
 
@@ -48,6 +50,7 @@ export default function UserTripList({
       renderItem={renderItem}
       ListHeaderComponent={ListHeaderComponent}
       ListEmptyComponent={ListEmptyComponent}
+      ListFooterComponent={ListFooterComponent}
       contentContainerStyle={[styles.listContent, contentContainerStyle]}
       showsVerticalScrollIndicator={false}
       refreshing={refreshing}
